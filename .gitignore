@@ -1,0 +1,21 @@
+# 构建目录
+build/
+build-*/
+debug/
+release/
+
+# Qt Creator 本机配置
+.qtcreator/
+*.pro.user
+*.pro.user.*
+
+# 自动生成
+ui_*.h
+moc_*.cpp
+qrc_*.cpp
+*.o
+Makefile
+Makefile.*
+
+*.autosave
+Thumbs.db
