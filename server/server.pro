@@ -7,10 +7,14 @@ TEMPLATE = app
 
 SOURCES += \
     main.cpp \
-    serverwindow.cpp
+    serverwindow.cpp \
+    chatserver.cpp \
+    clientworker.cpp
 
 HEADERS += \
-    serverwindow.h
+    serverwindow.h \
+    chatserver.h \
+    clientworker.h
 
 FORMS += \
     serverwindow.ui

@@ -1,13 +1,19 @@
 #include "serverwindow.h"
 #include "ui_serverwindow.h"
+#include "chatserver.h"
 
 #include <QScrollBar>
+#include <QMessageBox>
+#include <QHostAddress>
 
 ServerWindow::ServerWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::ServerWindow)
 {
     ui->setupUi(this);
+
+    m_server = new ChatServer(this);
+    connect(m_server, &ChatServer::logMessage, this, &ServerWindow::appendLog);
 
     connect(ui->btnStartStop, &QPushButton::clicked,
             this, &ServerWindow::onStartStopClicked);
@@ -27,9 +33,26 @@ void ServerWindow::appendLog(const QString &line)
     ui->txtLog->verticalScrollBar()->setValue(ui->txtLog->verticalScrollBar()->maximum());
 }
 
-// 启动 / 停止 服务器的槽（网络部分在下一步接入）
+// 启动 / 停止 服务器
 void ServerWindow::onStartStopClicked()
 {
-    appendLog(QStringLiteral("【调试】点击了启动/停止按钮（当前 running=%1）")
-                  .arg(m_running ? "true" : "false"));
+    if (!m_running) {
+        if (!m_server->listen(QHostAddress::Any, m_server->port())) {
+            const QString err = m_server->errorString();
+            appendLog(QString("启动失败：%1").arg(err));
+            QMessageBox::warning(this, "启动失败", err);
+            return;
+        }
+
+        m_running = true;
+        ui->btnStartStop->setText("停止服务器");
+        ui->labStatus->setText(QString("状态：服务器运行中，监听端口 %1").arg(m_server->port()));
+        appendLog(QString("服务器已启动，监听端口 %1").arg(m_server->port()));
+    } else {
+        m_server->stopServer();
+
+        m_running = false;
+        ui->btnStartStop->setText("启动服务器");
+        ui->labStatus->setText("状态：服务器已停止");
+    }
 }

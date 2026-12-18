@@ -3,6 +3,8 @@
 
 #include <QMainWindow>
 
+class ChatServer;
+
 QT_BEGIN_NAMESPACE
 namespace Ui { class ServerWindow; }
 QT_END_NAMESPACE
@@ -20,6 +22,7 @@ private slots:
 
 private:
     Ui::ServerWindow *ui;
+    ChatServer *m_server = nullptr;
     bool m_running = false;
 
     // 往日志框追加一行并滚动到底部
