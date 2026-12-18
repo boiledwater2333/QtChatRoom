@@ -4,6 +4,8 @@
 #include <QTcpSocket>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonParseError>
 #include <QScrollBar>
 
 static const quint16 CHAT_PORT = 8888;
@@ -50,7 +52,7 @@ void ClientWindow::sendLine(const QString &text)
 }
 
 // ------------------------------------------------------------
-// 登录：校验输入后连接服务器
+// 登录
 // ------------------------------------------------------------
 void ClientWindow::onLoginClicked()
 {
@@ -73,7 +75,6 @@ void ClientWindow::onLoginClicked()
     m_socket->connectToHost(ip, CHAT_PORT);
 }
 
-// 连接成功：发送登录 JSON，切换到聊天页
 void ClientWindow::onConnected()
 {
     ui->labLoginMsg->clear();
@@ -82,12 +83,9 @@ void ClientWindow::onConnected()
     obj["type"] = "login";
     obj["text"] = m_nick;
     sendLine(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
-
-    ui->stack->setCurrentWidget(ui->pageChat);
-    ui->editMessage->setFocus();
 }
 
-// 收到数据：先按行分帧，下一步再解析 JSON
+// 收到数据：按行分帧 -> 解析 JSON
 void ClientWindow::onReadyRead()
 {
     m_buffer += m_socket->readAll();
@@ -98,14 +96,65 @@ void ClientWindow::onReadyRead()
         m_buffer.remove(0, idx + 1);
 
         if (!line.isEmpty())
-            appendChat(QString("【收到】%1").arg(QString::fromUtf8(line)));
+            handleMessage(QString::fromUtf8(line));
+    }
+}
+
+// ------------------------------------------------------------
+// 处理服务器下发的 JSON
+// ------------------------------------------------------------
+void ClientWindow::handleMessage(const QString &text)
+{
+    QJsonParseError err;
+    const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &err);
+    if (err.error != QJsonParseError::NoError || !doc.isObject()) {
+        appendChat(QString("【无法解析的数据】%1").arg(text));
+        return;
+    }
+
+    const QJsonObject obj = doc.object();
+    const QString type = obj.value("type").toString();
+
+    if (type == "newuser") {
+        appendChat(QString("【系统】%1 加入了聊天室").arg(obj.value("username").toString()));
+    }
+    else if (type == "userlist") {
+        ui->lstUsers->clear();
+        const QJsonArray arr = obj.value("userlist").toArray();
+        for (const QJsonValue &v : arr)
+            ui->lstUsers->addItem(v.toString());
+
+        // 第一次收到用户列表 = 登录成功，进入聊天页
+        if (!m_inChat) {
+            m_inChat = true;
+            ui->stack->setCurrentWidget(ui->pageChat);
+            ui->editMessage->setFocus();
+        }
+    }
+    else if (type == "message") {
+        appendChat(QString("%1 : %2")
+                       .arg(obj.value("sender").toString(),
+                            obj.value("text").toString()));
+    }
+    else if (type == "error") {
+        const QString msg = obj.value("text").toString();
+        ui->labLoginMsg->setText(msg);
+        appendChat(QString("【错误】%1").arg(msg));
+        ui->stack->setCurrentWidget(ui->pageLogin);
+        m_inChat = false;
+        m_socket->disconnectFromHost();
     }
 }
 
 void ClientWindow::onDisconnected()
 {
-    appendChat("与服务器的连接已断开。");
-    ui->stack->setCurrentWidget(ui->pageLogin);
+    if (m_inChat) {
+        appendChat("与服务器的连接已断开。");
+        ui->stack->setCurrentWidget(ui->pageLogin);
+        ui->labLoginMsg->setText("与服务器的连接已断开。");
+        ui->lstUsers->clear();
+        m_inChat = false;
+    }
 }
 
 void ClientWindow::onSocketError(QAbstractSocket::SocketError error)
@@ -117,7 +166,7 @@ void ClientWindow::onSocketError(QAbstractSocket::SocketError error)
 }
 
 // ------------------------------------------------------------
-// 发送消息
+// 发送消息 / 退出
 // ------------------------------------------------------------
 void ClientWindow::onSendClicked()
 {

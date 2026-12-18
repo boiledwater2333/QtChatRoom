@@ -34,11 +34,11 @@ private:
     QTcpSocket *m_socket = nullptr;
     QString     m_nick;
     QByteArray  m_buffer;
+    bool        m_inChat = false;     // 是否已进入聊天页
 
-    // 往聊天显示区追加一行
     void appendChat(const QString &line);
-    // 发送一行数据（自动在末尾补 '\n'）
     void sendLine(const QString &text);
+    void handleMessage(const QString &text);   // 处理服务器发来的一条 JSON
 };
 
 #endif // CLIENTWINDOW_H
