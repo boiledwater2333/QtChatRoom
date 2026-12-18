@@ -161,7 +161,19 @@ void ChatServer::onWorkerDisconnected()
     if (!worker)
         return;
 
-    m_users.remove(worker);
+    // 先从用户表移除，再广播，保证列表里不再包含已退出的用户
+    const QString name = m_users.take(worker);
+
+    if (!name.isEmpty()) {
+        emit logMessage(QString("用户 %1 已退出").arg(name));
+
+        QJsonObject ul;
+        ul["type"] = "userleft";
+        ul["username"] = name;
+        broadcast(toJson(ul));
+
+        sendUserList();     // 通知剩下的人刷新用户列表
+    }
 
     QThread *t = m_threads.take(worker);
     if (t) {

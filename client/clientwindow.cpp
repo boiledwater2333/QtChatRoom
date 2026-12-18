@@ -118,6 +118,9 @@ void ClientWindow::handleMessage(const QString &text)
     if (type == "newuser") {
         appendChat(QString("【系统】%1 加入了聊天室").arg(obj.value("username").toString()));
     }
+    else if (type == "userleft") {
+        appendChat(QString("【系统】%1 离开了聊天室").arg(obj.value("username").toString()));
+    }
     else if (type == "userlist") {
         ui->lstUsers->clear();
         const QJsonArray arr = obj.value("userlist").toArray();
