@@ -49,9 +49,10 @@ QString ChatServer::toJson(const QJsonObject &obj)
 }
 
 // 跨线程：把发送动作排队到 worker 所属线程执行
+// 注意每条 JSON 后面要补 '\n'，客户端才能按行分帧
 void ChatServer::sendToWorker(ClientWorker *w, const QString &json)
 {
-    QMetaObject::invokeMethod(w, "sendText", Qt::QueuedConnection, Q_ARG(QString, json));
+    QMetaObject::invokeMethod(w, "sendText", Qt::QueuedConnection, Q_ARG(QString, json + "\n"));
 }
 
 // 广播给所有已登录用户
